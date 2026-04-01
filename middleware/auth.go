@@ -154,6 +154,67 @@ func UserAuth() func(c *gin.Context) {
 	}
 }
 
+func accessTokenAuthHelper(c *gin.Context, minRole int) {
+	accessToken := c.Request.Header.Get("Authorization")
+	if accessToken == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{
+			"success": false,
+			"message": "无权进行此操作，未提供 access token",
+		})
+		c.Abort()
+		return
+	}
+
+	user := model.ValidateAccessToken(accessToken)
+	if user == nil || user.Username == "" {
+		c.JSON(http.StatusOK, gin.H{
+			"success": false,
+			"message": "无权进行此操作，access token 无效",
+		})
+		c.Abort()
+		return
+	}
+	if !validUserInfo(user.Username, user.Role) {
+		c.JSON(http.StatusOK, gin.H{
+			"success": false,
+			"message": "无权进行此操作，用户信息无效",
+		})
+		c.Abort()
+		return
+	}
+	if user.Status == common.UserStatusDisabled {
+		c.JSON(http.StatusOK, gin.H{
+			"success": false,
+			"message": "用户已被封禁",
+		})
+		c.Abort()
+		return
+	}
+	if user.Role < minRole {
+		c.JSON(http.StatusOK, gin.H{
+			"success": false,
+			"message": "无权进行此操作，权限不足",
+		})
+		c.Abort()
+		return
+	}
+
+	c.Header("Auth-Version", "864b7076dbcd0a3c01b5520316720ebf")
+	c.Set("username", user.Username)
+	c.Set("role", user.Role)
+	c.Set("id", user.Id)
+	c.Set("group", user.Group)
+	c.Set("user_group", user.Group)
+	c.Set("use_access_token", true)
+	c.Next()
+}
+
+func AccessTokenAuth() func(c *gin.Context) {
+	return func(c *gin.Context) {
+		accessTokenAuthHelper(c, common.RoleCommonUser)
+	}
+}
+
 func AdminAuth() func(c *gin.Context) {
 	return func(c *gin.Context) {
 		authHelper(c, common.RoleAdminUser)
