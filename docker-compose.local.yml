@@ -1,0 +1,21 @@
+services:
+  new-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.local
+    image: new-api-local:latest
+    container_name: new-api-local
+    restart: always
+    user: "1000:1000"
+    command:
+      - --log-dir
+      - /data/logs
+    ports:
+      - "3000:3000"
+    volumes:
+      - /home/ubuntu/db:/data
+    environment:
+      TZ: Asia/Shanghai
+      SQLITE_PATH: /data/one-api.db?_busy_timeout=30000
+      SESSION_SECRET: ${NEW_API_SESSION_SECRET}
+      CRYPTO_SECRET: ${NEW_API_CRYPTO_SECRET}
